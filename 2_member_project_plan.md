@@ -15,7 +15,7 @@
 
 ## 2-Member Role Split (Zero File Overlap)
 
-### Member 1: Data Pipeline, Classical Baselines & Web Demo
+### Member 1: Data Pipeline, Classical Baselines & Web Demo - GK
 * **GitHub Branch:** `data-classical-app`
 * **Owned Files & Directories:**
   * `data/` (raw datasets, cleaning scripts, train/val/external splits)
@@ -30,7 +30,7 @@
 
 ---
 
-### Member 2: Quantum Kernel, Uncertainty Quantification & Paper Assembly
+### Member 2: Quantum Kernel, Uncertainty Quantification & Paper Assembly - Deloitte MVSK
 * **GitHub Branch:** `quantum-uq-paper`
 * **Owned Files & Directories:**
   * `src/quantum_kernel.py`
