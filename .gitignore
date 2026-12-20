@@ -30,3 +30,6 @@ Desktop.ini
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local personal tracking
+task_checklist.md
