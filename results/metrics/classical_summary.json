@@ -1,0 +1,373 @@
+{
+  "feature_order": [
+    "MCV",
+    "MCH",
+    "MCHC",
+    "RBC"
+  ],
+  "n_primary": 722,
+  "n_external": 972,
+  "outer_folds": 5,
+  "inner_folds": 3,
+  "decision_threshold": 0.5,
+  "random_state": 42,
+  "models": {
+    "rf": {
+      "nested_cv_mean_std": {
+        "auroc": {
+          "mean": 0.9846,
+          "std": 0.0083
+        },
+        "auprc": {
+          "mean": 0.9962,
+          "std": 0.002
+        },
+        "accuracy": {
+          "mean": 0.9404,
+          "std": 0.0206
+        },
+        "f1": {
+          "mean": 0.9634,
+          "std": 0.0122
+        },
+        "sensitivity": {
+          "mean": 0.9792,
+          "std": 0.0048
+        },
+        "specificity": {
+          "mean": 0.7869,
+          "std": 0.0997
+        }
+      },
+      "nested_cv_oof_pooled": {
+        "auroc": 0.9844,
+        "auprc": 0.9961,
+        "accuracy": 0.9404,
+        "f1": 0.9633,
+        "sensitivity": 0.9792,
+        "specificity": 0.7877
+      },
+      "external_validation": {
+        "auroc": 0.8415,
+        "auprc": 0.8838,
+        "accuracy": 0.6986,
+        "f1": 0.8051,
+        "sensitivity": 0.9711,
+        "specificity": 0.212
+      },
+      "final_best_params": {
+        "model__max_depth": 10,
+        "model__min_samples_leaf": 1,
+        "model__n_estimators": 300
+      },
+      "outer_fold_best_params": [
+        {
+          "model__max_depth": 10,
+          "model__min_samples_leaf": 2,
+          "model__n_estimators": 100
+        },
+        {
+          "model__max_depth": 10,
+          "model__min_samples_leaf": 1,
+          "model__n_estimators": 300
+        },
+        {
+          "model__max_depth": 10,
+          "model__min_samples_leaf": 1,
+          "model__n_estimators": 300
+        },
+        {
+          "model__max_depth": 10,
+          "model__min_samples_leaf": 2,
+          "model__n_estimators": 100
+        },
+        {
+          "model__max_depth": null,
+          "model__min_samples_leaf": 2,
+          "model__n_estimators": 300
+        }
+      ],
+      "outer_fold_metrics": [
+        {
+          "auroc": 0.9875,
+          "auprc": 0.997,
+          "accuracy": 0.931,
+          "f1": 0.958,
+          "sensitivity": 0.9828,
+          "specificity": 0.7241
+        },
+        {
+          "auroc": 0.9922,
+          "auprc": 0.998,
+          "accuracy": 0.9586,
+          "f1": 0.9739,
+          "sensitivity": 0.9739,
+          "specificity": 0.9
+        },
+        {
+          "auroc": 0.9868,
+          "auprc": 0.9966,
+          "accuracy": 0.9583,
+          "f1": 0.9741,
+          "sensitivity": 0.9826,
+          "specificity": 0.8621
+        },
+        {
+          "auroc": 0.9862,
+          "auprc": 0.9965,
+          "accuracy": 0.9444,
+          "f1": 0.9658,
+          "sensitivity": 0.9826,
+          "specificity": 0.7931
+        },
+        {
+          "auroc": 0.9703,
+          "auprc": 0.9928,
+          "accuracy": 0.9097,
+          "f1": 0.9451,
+          "sensitivity": 0.9739,
+          "specificity": 0.6552
+        }
+      ],
+      "model_path": "results/models/rf_model.pkl"
+    },
+    "xgb": {
+      "nested_cv_mean_std": {
+        "auroc": {
+          "mean": 0.9844,
+          "std": 0.0135
+        },
+        "auprc": {
+          "mean": 0.996,
+          "std": 0.0036
+        },
+        "accuracy": {
+          "mean": 0.9543,
+          "std": 0.0144
+        },
+        "f1": {
+          "mean": 0.9715,
+          "std": 0.0088
+        },
+        "sensitivity": {
+          "mean": 0.974,
+          "std": 0.0061
+        },
+        "specificity": {
+          "mean": 0.8768,
+          "std": 0.0792
+        }
+      },
+      "nested_cv_oof_pooled": {
+        "auroc": 0.9842,
+        "auprc": 0.9958,
+        "accuracy": 0.9543,
+        "f1": 0.9714,
+        "sensitivity": 0.974,
+        "specificity": 0.8767
+      },
+      "external_validation": {
+        "auroc": 0.8704,
+        "auprc": 0.9237,
+        "accuracy": 0.7397,
+        "f1": 0.8249,
+        "sensitivity": 0.9567,
+        "specificity": 0.3524
+      },
+      "final_best_params": {
+        "model__learning_rate": 0.1,
+        "model__max_depth": 5,
+        "model__n_estimators": 100,
+        "model__subsample": 1.0
+      },
+      "outer_fold_best_params": [
+        {
+          "model__learning_rate": 0.05,
+          "model__max_depth": 5,
+          "model__n_estimators": 100,
+          "model__subsample": 0.8
+        },
+        {
+          "model__learning_rate": 0.05,
+          "model__max_depth": 5,
+          "model__n_estimators": 100,
+          "model__subsample": 0.8
+        },
+        {
+          "model__learning_rate": 0.1,
+          "model__max_depth": 5,
+          "model__n_estimators": 100,
+          "model__subsample": 0.8
+        },
+        {
+          "model__learning_rate": 0.1,
+          "model__max_depth": 5,
+          "model__n_estimators": 100,
+          "model__subsample": 0.8
+        },
+        {
+          "model__learning_rate": 0.05,
+          "model__max_depth": 5,
+          "model__n_estimators": 100,
+          "model__subsample": 1.0
+        }
+      ],
+      "outer_fold_metrics": [
+        {
+          "auroc": 0.9929,
+          "auprc": 0.9983,
+          "accuracy": 0.9724,
+          "f1": 0.9826,
+          "sensitivity": 0.9741,
+          "specificity": 0.9655
+        },
+        {
+          "auroc": 0.9919,
+          "auprc": 0.998,
+          "accuracy": 0.9517,
+          "f1": 0.9697,
+          "sensitivity": 0.9739,
+          "specificity": 0.8667
+        },
+        {
+          "auroc": 0.9867,
+          "auprc": 0.9965,
+          "accuracy": 0.9444,
+          "f1": 0.9652,
+          "sensitivity": 0.9652,
+          "specificity": 0.8621
+        },
+        {
+          "auroc": 0.9901,
+          "auprc": 0.9975,
+          "accuracy": 0.9653,
+          "f1": 0.9782,
+          "sensitivity": 0.9739,
+          "specificity": 0.931
+        },
+        {
+          "auroc": 0.9606,
+          "auprc": 0.9896,
+          "accuracy": 0.9375,
+          "f1": 0.9617,
+          "sensitivity": 0.9826,
+          "specificity": 0.7586
+        }
+      ],
+      "model_path": "results/models/xgb_model.pkl"
+    },
+    "svm_rbf": {
+      "nested_cv_mean_std": {
+        "auroc": {
+          "mean": 0.9791,
+          "std": 0.0086
+        },
+        "auprc": {
+          "mean": 0.9946,
+          "std": 0.0027
+        },
+        "accuracy": {
+          "mean": 0.9418,
+          "std": 0.0217
+        },
+        "f1": {
+          "mean": 0.9639,
+          "std": 0.0131
+        },
+        "sensitivity": {
+          "mean": 0.9705,
+          "std": 0.0099
+        },
+        "specificity": {
+          "mean": 0.8287,
+          "std": 0.1063
+        }
+      },
+      "nested_cv_oof_pooled": {
+        "auroc": 0.9786,
+        "auprc": 0.9944,
+        "accuracy": 0.9418,
+        "f1": 0.9638,
+        "sensitivity": 0.9705,
+        "specificity": 0.8288
+      },
+      "external_validation": {
+        "auroc": 0.943,
+        "auprc": 0.9747,
+        "accuracy": 0.7366,
+        "f1": 0.8249,
+        "sensitivity": 0.9679,
+        "specificity": 0.3238
+      },
+      "final_best_params": {
+        "model__C": 10.0,
+        "model__gamma": 0.01
+      },
+      "outer_fold_best_params": [
+        {
+          "model__C": 0.1,
+          "model__gamma": 0.01
+        },
+        {
+          "model__C": 10.0,
+          "model__gamma": 0.01
+        },
+        {
+          "model__C": 50.0,
+          "model__gamma": 0.01
+        },
+        {
+          "model__C": 10.0,
+          "model__gamma": 0.01
+        },
+        {
+          "model__C": 50.0,
+          "model__gamma": 0.1
+        }
+      ],
+      "outer_fold_metrics": [
+        {
+          "auroc": 0.9926,
+          "auprc": 0.9982,
+          "accuracy": 0.9655,
+          "f1": 0.9784,
+          "sensitivity": 0.9741,
+          "specificity": 0.931
+        },
+        {
+          "auroc": 0.9803,
+          "auprc": 0.9955,
+          "accuracy": 0.931,
+          "f1": 0.9565,
+          "sensitivity": 0.9565,
+          "specificity": 0.8333
+        },
+        {
+          "auroc": 0.9688,
+          "auprc": 0.9907,
+          "accuracy": 0.9514,
+          "f1": 0.97,
+          "sensitivity": 0.9826,
+          "specificity": 0.8276
+        },
+        {
+          "auroc": 0.9763,
+          "auprc": 0.994,
+          "accuracy": 0.9514,
+          "f1": 0.9694,
+          "sensitivity": 0.9652,
+          "specificity": 0.8966
+        },
+        {
+          "auroc": 0.9775,
+          "auprc": 0.9947,
+          "accuracy": 0.9097,
+          "f1": 0.9451,
+          "sensitivity": 0.9739,
+          "specificity": 0.6552
+        }
+      ],
+      "model_path": "results/models/svm_rbf_model.pkl"
+    }
+  }
+}
