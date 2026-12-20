@@ -1,0 +1,130 @@
+{
+  "feature_order": [
+    "MCV",
+    "MCH",
+    "MCHC",
+    "RBC"
+  ],
+  "n_features": 4,
+  "n_folds": 5,
+  "random_state": 42,
+  "physiological_bounds": {
+    "MCV": [
+      40.0,
+      130.0
+    ],
+    "MCH": [
+      10.0,
+      45.0
+    ],
+    "MCHC": [
+      20.0,
+      42.0
+    ],
+    "RBC": [
+      1.5,
+      8.0
+    ]
+  },
+  "leakage_columns_dropped": {
+    "primary": [
+      "HGB",
+      "HCT"
+    ],
+    "external": [
+      "Hb",
+      "PCV"
+    ]
+  },
+  "primary_summary": {
+    "raw_rows": 1281,
+    "dropped_missing_target": 0,
+    "excluded_non_anemia_diagnoses": {
+      "Leukemia": 47,
+      "Thrombocytopenia": 73,
+      "Leukemia with thrombocytopenia": 11
+    },
+    "dropped_exact_duplicates": 428,
+    "outliers_masked_to_nan": {
+      "MCV": 4,
+      "MCH": 7,
+      "MCHC": 7,
+      "RBC": 6
+    },
+    "final_rows": 722,
+    "class_counts": {
+      "0": 146,
+      "1": 576
+    },
+    "fold_counts": {
+      "0": 145,
+      "1": 145,
+      "2": 144,
+      "3": 144,
+      "4": 144
+    }
+  },
+  "external_summary": {
+    "raw_rows": 1000,
+    "dropped_missing_target": 0,
+    "excluded_non_anemia_diagnoses": {},
+    "dropped_exact_duplicates": 28,
+    "outliers_masked_to_nan": {
+      "MCV": 1,
+      "MCH": 0,
+      "MCHC": 0,
+      "RBC": 1
+    },
+    "final_rows": 972,
+    "class_counts": {
+      "0": 349,
+      "1": 623
+    }
+  },
+  "features": {
+    "MCV": {
+      "unit": "fL",
+      "primary_min": 46.6,
+      "primary_max": 122.1,
+      "primary_median": 84.75,
+      "external_median": 80.7,
+      "primary_missing_count": 4,
+      "external_missing_count": 1,
+      "ui_min": 40.0,
+      "ui_max": 130.0
+    },
+    "MCH": {
+      "unit": "pg",
+      "primary_min": 11.4,
+      "primary_max": 41.2,
+      "primary_median": 26.5,
+      "external_median": 28.7,
+      "primary_missing_count": 7,
+      "external_missing_count": 0,
+      "ui_min": 10.0,
+      "ui_max": 45.0
+    },
+    "MCHC": {
+      "unit": "g/dL",
+      "primary_min": 20.2,
+      "primary_max": 42.0,
+      "primary_median": 31.1,
+      "external_median": 35.7,
+      "primary_missing_count": 7,
+      "external_missing_count": 0,
+      "ui_min": 20.0,
+      "ui_max": 42.0
+    },
+    "RBC": {
+      "unit": "10^6/uL",
+      "primary_min": 1.91,
+      "primary_max": 6.9,
+      "primary_median": 4.445,
+      "external_median": 4.11,
+      "primary_missing_count": 6,
+      "external_missing_count": 1,
+      "ui_min": 1.5,
+      "ui_max": 8.0
+    }
+  }
+}
