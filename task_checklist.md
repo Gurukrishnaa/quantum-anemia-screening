@@ -19,14 +19,14 @@
 ---
 
 ## Phase 1: Data Acquisition, Leakage Control & Preprocessing (`data/preprocess.py`)
-- [ ] Acquire Primary public CBC dataset (~1,000+ rows) and save unmodified to `data/raw/primary_cbc_raw.csv`.
-- [ ] Acquire External independent public CBC dataset and save unmodified to `data/raw/external_cbc_raw.csv`.
-- [ ] Harmonize column names, binary target encoding (`label`: `0`/`1`), and clinical units across both datasets (`MCV` in fL, `MCH` in pg, `MCHC` in g/dL, `RBC` in $10^6/\mu\text{L}$, etc.).
-- [ ] Enforce strict leakage control: drop `Hb` and `HCT` immediately from feature matrix $X$ (`assert 'Hb' not in X.columns` and `assert 'HCT' not in X.columns`).
-- [ ] Select the exact 4–6 common secondary CBC biomarkers present in both datasets (matching the 4–6 qubit PennyLane constraint).
-- [ ] Drop rows with missing target labels (leave feature imputation for inside the CV `Pipeline`).
-- [ ] Assign fixed 5-fold stratified CV indices (`StratifiedKFold(n_splits=5, shuffle=True, random_state=42)`) as the `fold` column (`0..4`) on `primary_clean.csv`.
-- [ ] Export Handoff #1 artifacts:
+- [x] Acquire Primary public CBC dataset (~1,000+ rows) and save unmodified to `data/raw/primary_cbc_raw.csv`.
+- [x] Acquire External independent public CBC dataset and save unmodified to `data/raw/external_cbc_raw.csv`.
+- [x] Harmonize column names, binary target encoding (`label`: `0`/`1`), and clinical units across both datasets (`MCV` in fL, `MCH` in pg, `MCHC` in g/dL, `RBC` in $10^6/\mu\text{L}$, etc.).
+- [x] Enforce strict leakage control: drop `Hb` and `HCT` immediately from feature matrix $X$ (`assert 'Hb' not in X.columns` and `assert 'HCT' not in X.columns`).
+- [x] Select the exact 4–6 common secondary CBC biomarkers present in both datasets (matching the 4–6 qubit PennyLane constraint).
+- [x] Drop rows with missing target labels (leave feature imputation for inside the CV `Pipeline`).
+- [x] Assign fixed 5-fold stratified CV indices (`StratifiedKFold(n_splits=5, shuffle=True, random_state=42)`) as the `fold` column (`0..4`) on `primary_clean.csv`.
+- [x] Export Handoff #1 artifacts:
   - `data/processed/primary_clean.csv` (includes `patient_id`, 4–6 features, `label`, `fold`)
   - `data/processed/external_clean.csv` (same columns without `fold`)
   - `data/processed/feature_metadata.json` (exact feature order + clinical min/max ranges)
