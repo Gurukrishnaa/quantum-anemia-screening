@@ -10,21 +10,22 @@ out-of-fold probabilities under a single clinical safety & evaluation framework:
 - Publication-grade 300 DPI PNG + PDF IEEE figures and LaTeX summary table
 
 Expected handoff inputs (read-only):
-- results/quantum_oof_probs.csv        (sample_id, fold, y_true, quantum_svm_prob)
-- results/classical_oof_probs.csv      (sample_id, fold, y_true, rf_prob, xgb_prob, rbf_svm_prob)
-- results/quantum_external_probs.csv   (optional external validation)
-- results/classical_external_probs.csv (optional external validation)
-- results/quantum_robustness.csv       (optional finite-shot & depolarizing noise sweep)
+- results/predictions/quantum_oof_probs.csv        (patient_id, fold, y_true, prob_quantum_svm)
+- results/predictions/classical_oof_probs.csv      (patient_id, fold, y_true, prob_rf, prob_xgb, prob_svm_rbf)
+- results/predictions/quantum_external_probs.csv   (optional external validation)
+- results/predictions/classical_external_probs.csv (optional external validation)
+- results/metrics/quantum_robustness.csv           (optional finite-shot & depolarizing noise sweep)
 
 Exported outputs:
-- results/conformal_thresholds.json    (handoff to Member 1's app/streamlit_app.py)
-- results/summary_metrics.csv
-- results/summary_table.tex
-- results/conformal_sweep.csv
+- results/metrics/conformal_thresholds.json        (handoff to Member 1's app/streamlit_app.py)
+- results/metrics/summary_metrics.csv
+- results/metrics/summary_table.tex
+- results/metrics/conformal_sweep.csv
 - results/figures/fig1_roc_curves.{png,pdf}
 - results/figures/fig2_reliability_ece.{png,pdf}
 - results/figures/fig3_coverage_referral.{png,pdf}
 - results/figures/fig4_nisq_robustness.{png,pdf}
+- results/figures/fig5_external_roc.{png,pdf}      (when external validation files exist)
 """
 
 from __future__ import annotations
@@ -54,24 +55,49 @@ from sklearn.metrics import (
 
 # Human-readable labels and colorblind-safe Okabe-Ito palette for IEEE figures.
 MODEL_LABELS: Dict[str, str] = {
+    "prob_quantum_svm": "Quantum Kernel SVM",
+    "prob_rf": "Random Forest",
+    "prob_xgb": "XGBoost",
+    "prob_svm_rbf": "RBF-SVM",
+    # Legacy aliases for backwards compatibility with earlier demo files
     "quantum_svm_prob": "Quantum Kernel SVM",
     "rf_prob": "Random Forest",
     "xgb_prob": "XGBoost",
     "rbf_svm_prob": "RBF-SVM",
 }
 MODEL_COLORS: Dict[str, str] = {
-    "quantum_svm_prob": "#0072B2",  # blue
-    "rf_prob": "#009E73",  # bluish green
-    "xgb_prob": "#D55E00",  # vermillion
-    "rbf_svm_prob": "#CC79A7",  # reddish purple
+    "prob_quantum_svm": "#0072B2",  # blue
+    "prob_rf": "#009E73",  # bluish green
+    "prob_xgb": "#D55E00",  # vermillion
+    "prob_svm_rbf": "#CC79A7",  # reddish purple
+    "quantum_svm_prob": "#0072B2",
+    "rf_prob": "#009E73",
+    "xgb_prob": "#D55E00",
+    "rbf_svm_prob": "#CC79A7",
 }
 MODEL_STYLES: Dict[str, str] = {
+    "prob_quantum_svm": "-",
+    "prob_rf": "--",
+    "prob_xgb": "-.",
+    "prob_svm_rbf": ":",
     "quantum_svm_prob": "-",
     "rf_prob": "--",
     "xgb_prob": "-.",
     "rbf_svm_prob": ":",
 }
 DEFAULT_ALPHAS: Tuple[float, ...] = (0.02, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30)
+
+
+def _is_prob_col(col: str) -> bool:
+    return col.startswith("prob_") or col.endswith("_prob")
+
+
+def _model_key(col: str) -> str:
+    if col.startswith("prob_"):
+        return col[len("prob_") :]
+    if col.endswith("_prob"):
+        return col[: -len("_prob")]
+    return col
 
 
 def _configure_ieee_style() -> None:
@@ -99,7 +125,9 @@ def _configure_ieee_style() -> None:
 
 
 def _prob_column_name(col: str) -> str:
-    return MODEL_LABELS.get(col, col.replace("_prob", "").replace("_", " ").title())
+    if col in MODEL_LABELS:
+        return MODEL_LABELS[col]
+    return _model_key(col).replace("_", " ").title()
 
 
 def _color_for(col: str, fallback_idx: int = 0) -> str:
@@ -386,7 +414,13 @@ def _save_fig(fig: plt.Figure, out_base: Path) -> None:
     plt.close(fig)
 
 
-def plot_roc_curves(df: pd.DataFrame, model_cols: Sequence[str], out_dir: Path, title_suffix: str = "") -> None:
+def plot_roc_curves(
+    df: pd.DataFrame,
+    model_cols: Sequence[str],
+    out_dir: Path,
+    filename: str = "fig1_roc_curves",
+    title_suffix: str = "",
+) -> None:
     fig, ax = plt.subplots(figsize=(4.6, 3.8))
     y = df["y_true"].to_numpy(dtype=int)
 
@@ -410,7 +444,7 @@ def plot_roc_curves(df: pd.DataFrame, model_cols: Sequence[str], out_dir: Path, 
     ax.set_xlim(-0.01, 1.01)
     ax.set_ylim(-0.01, 1.01)
     ax.legend(loc="lower right", frameon=True)
-    _save_fig(fig, out_dir / "fig1_roc_curves")
+    _save_fig(fig, out_dir / filename)
 
 
 def plot_reliability_diagrams(
@@ -565,9 +599,9 @@ def plot_nisq_robustness(rob_df: pd.DataFrame, out_dir: Path) -> None:
         ax2.axhline(0.5, color="#888888", linestyle=":", linewidth=1.0, label="Random AUC (0.5)")
         ax2.set_xlabel("Depolarizing Noise Probability (p)")
         ax2.set_ylabel("Metric Value")
-        ax2.set_ylim(0.0, 1.02)
+        ax2.set_ylim(0.0, 1.05)
         ax2.set_title("(b) Depolarizing Noise (default.mixed)")
-        ax2.legend(loc="upper right", frameon=True)
+        ax2.legend(loc="best", frameon=True)
 
     fig.tight_layout()
     _save_fig(fig, out_dir / "fig4_nisq_robustness")
@@ -589,12 +623,18 @@ def _merge_prob_frames(
     if quantum_df is None:
         return classical_df.copy()
 
-    if "sample_id" in quantum_df.columns and "sample_id" in classical_df.columns:
-        q_cols = ["sample_id"] + [c for c in quantum_df.columns if c.endswith("_prob")]
-        merged = classical_df.merge(quantum_df[q_cols], on="sample_id", how="inner")
+    id_col = None
+    for candidate in ("patient_id", "sample_id", "id"):
+        if candidate in quantum_df.columns and candidate in classical_df.columns:
+            id_col = candidate
+            break
+
+    if id_col is not None:
+        q_cols = [id_col] + [c for c in quantum_df.columns if _is_prob_col(c)]
+        merged = classical_df.merge(quantum_df[q_cols], on=id_col, how="inner")
         if len(merged) != len(classical_df):
             raise ValueError(
-                f"Sample ID mismatch between quantum ({len(quantum_df)}) and classical ({len(classical_df)}) files."
+                f"ID mismatch on '{id_col}' between quantum ({len(quantum_df)}) and classical ({len(classical_df)}) files."
             )
         return merged
 
@@ -602,7 +642,7 @@ def _merge_prob_frames(
         raise ValueError("Row count mismatch between quantum and classical probability files.")
     merged = classical_df.copy()
     for c in quantum_df.columns:
-        if c.endswith("_prob"):
+        if _is_prob_col(c):
             merged[c] = quantum_df[c].to_numpy()
     return merged
 
@@ -611,30 +651,40 @@ def _synthesize_demo_classical_probs(quantum_df: pd.DataFrame, seed: int = 42) -
     """Create plausible classical comparison probabilities for standalone --demo testing only."""
     rng = np.random.default_rng(seed)
     y = quantum_df["y_true"].to_numpy(dtype=int)
-    base_logit = np.log(
-        np.clip(quantum_df["quantum_svm_prob"].to_numpy(dtype=float), 1e-3, 1 - 1e-3)
-        / (1.0 - np.clip(quantum_df["quantum_svm_prob"].to_numpy(dtype=float), 1e-3, 1 - 1e-3))
-    )
+    q_col = "prob_quantum_svm" if "prob_quantum_svm" in quantum_df.columns else "quantum_svm_prob"
+    p_clip = np.clip(quantum_df[q_col].to_numpy(dtype=float), 1e-3, 1 - 1e-3)
+    base_logit = np.log(p_clip / (1.0 - p_clip))
 
     def _jitter(bias: float, scale: float, noise: float) -> np.ndarray:
         z = scale * base_logit + bias * (2 * y - 1) + rng.normal(0.0, noise, len(y))
         return 1.0 / (1.0 + np.exp(-z))
 
-    out = quantum_df[[c for c in ("sample_id", "fold", "y_true") if c in quantum_df.columns]].copy()
-    out["rf_prob"] = _jitter(bias=0.18, scale=1.05, noise=0.65)
-    out["xgb_prob"] = _jitter(bias=0.25, scale=1.15, noise=0.72)
-    out["rbf_svm_prob"] = _jitter(bias=0.08, scale=0.95, noise=0.50)
+    keep_cols = [c for c in ("patient_id", "sample_id", "fold", "y_true") if c in quantum_df.columns]
+    out = quantum_df[keep_cols].copy()
+    out["prob_rf"] = _jitter(bias=0.18, scale=1.05, noise=0.65)
+    out["prob_xgb"] = _jitter(bias=0.25, scale=1.15, noise=0.72)
+    out["prob_svm_rbf"] = _jitter(bias=0.08, scale=0.95, noise=0.50)
     return out
 
 
-def export_latex_table(summary_df: pd.DataFrame, alpha: float, out_path: Path) -> None:
+def export_latex_table(
+    summary_df: pd.DataFrame,
+    alpha: float,
+    out_path: Path,
+    caption: Optional[str] = None,
+    label: str = "tab:main_results",
+) -> None:
     """Export an IEEE-ready booktabs LaTeX table summarizing all models."""
+    cap = caption or (
+        f"Comparison of Screening, Calibration, and Split-Conformal Metrics "
+        f"($\\alpha={alpha:.2f}$, Target Coverage {int(round((1 - alpha) * 100))}\\%)"
+    )
     lines = [
         "% Auto-generated by src/conformal_uq.py",
         "\\begin{table}[t]",
         "\\centering",
-        f"\\caption{{Comparison of Screening, Calibration, and Split-Conformal Metrics ($\\alpha={alpha:.2f}$, Target Coverage {int(round((1 - alpha) * 100))}\\%)}}",
-        "\\label{tab:main_results}",
+        f"\\caption{{{cap}}}",
+        f"\\label{{{label}}}",
         "\\setlength{\\tabcolsep}{3.8pt}",
         "\\begin{tabular}{lccccccc}",
         "\\toprule",
@@ -664,13 +714,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Split-Conformal UQ, calibration analysis, and IEEE plots."
     )
-    parser.add_argument("--quantum-oof", type=Path, default=Path("results/quantum_oof_probs.csv"))
-    parser.add_argument("--classical-oof", type=Path, default=Path("results/classical_oof_probs.csv"))
-    parser.add_argument("--quantum-ext", type=Path, default=Path("results/quantum_external_probs.csv"))
-    parser.add_argument("--classical-ext", type=Path, default=Path("results/classical_external_probs.csv"))
-    parser.add_argument("--robustness-csv", type=Path, default=Path("results/quantum_robustness.csv"))
+    parser.add_argument("--quantum-oof", type=Path, default=Path("results/predictions/quantum_oof_probs.csv"))
+    parser.add_argument("--classical-oof", type=Path, default=Path("results/predictions/classical_oof_probs.csv"))
+    parser.add_argument("--quantum-ext", type=Path, default=Path("results/predictions/quantum_external_probs.csv"))
+    parser.add_argument("--classical-ext", type=Path, default=Path("results/predictions/classical_external_probs.csv"))
+    parser.add_argument("--robustness-csv", type=Path, default=Path("results/metrics/quantum_robustness.csv"))
     parser.add_argument("--output-dir", type=Path, default=Path("results"))
-    parser.add_argument("--alpha", type=float, default=0.10, help="Target miscoverage rate (default 0.10 -> 90% coverage).")
+    parser.add_argument("--alpha", type=float, default=0.10, help="Primary target miscoverage rate (default 0.10 -> 90% coverage).")
     parser.add_argument("--n-bins", type=int, default=10, help="Bins for ECE reliability diagram.")
     parser.add_argument(
         "--demo",
@@ -687,6 +737,8 @@ def main() -> None:
     if args.demo:
         base_dir = Path("results/demo")
         out_dir = base_dir if args.output_dir == Path("results") else args.output_dir
+        metrics_dir = out_dir
+        fig_dir = out_dir / "figures"
         q_oof_path = base_dir / "quantum_oof_probs.csv"
         q_ext_path = base_dir / "quantum_external_probs.csv"
         rob_path = base_dir / "quantum_robustness.csv"
@@ -702,6 +754,8 @@ def main() -> None:
         is_demo = True
     else:
         out_dir = args.output_dir
+        metrics_dir = out_dir / "metrics"
+        fig_dir = out_dir / "figures"
         q_oof = pd.read_csv(args.quantum_oof) if args.quantum_oof.exists() else None
         c_oof = pd.read_csv(args.classical_oof) if args.classical_oof.exists() else None
         q_ext = pd.read_csv(args.quantum_ext) if args.quantum_ext.exists() else None
@@ -709,9 +763,8 @@ def main() -> None:
         rob_path = args.robustness_csv
         is_demo = False
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    fig_dir = out_dir / "figures"
-    fig_dir.mkdir(parents=True, exist_ok=True)
+    for d in (out_dir, metrics_dir, fig_dir):
+        d.mkdir(parents=True, exist_ok=True)
 
     oof_df = _merge_prob_frames(q_oof, c_oof, is_external=False)
     if "y_true" not in oof_df.columns:
@@ -719,15 +772,18 @@ def main() -> None:
     y_oof = oof_df["y_true"].to_numpy(dtype=int)
     folds = oof_df["fold"].to_numpy(dtype=int) if "fold" in oof_df.columns else None
 
-    model_cols = [c for c in oof_df.columns if c.endswith("_prob")]
+    model_cols = [c for c in oof_df.columns if _is_prob_col(c)]
     if not model_cols:
-        raise ValueError("No '*_prob' columns found in OOF table.")
+        raise ValueError("No probability columns ('prob_*' or '*_prob') found in OOF table.")
 
-    # Order models consistently: classical baselines first or quantum last/first cleanly.
-    preferred_order = ["rf_prob", "xgb_prob", "rbf_svm_prob", "quantum_svm_prob"]
-    model_cols = [c for c in preferred_order if c in model_cols] + [
-        c for c in model_cols if c not in preferred_order
-    ]
+    # Consistent display ordering: RF, XGB, RBF-SVM, Quantum Kernel SVM.
+    preferred_keys = ["rf", "xgb", "svm_rbf", "rbf_svm", "quantum_svm"]
+    model_cols = sorted(
+        model_cols,
+        key=lambda c: preferred_keys.index(_model_key(c))
+        if _model_key(c) in preferred_keys
+        else 99,
+    )
 
     ext_df = _merge_prob_frames(q_ext, c_ext, is_external=True) if (q_ext is not None or c_ext is not None) else None
 
@@ -755,10 +811,21 @@ def main() -> None:
                 }
             )
     sweep_df = pd.DataFrame(sweep_rows)
-    sweep_df.to_csv(out_dir / "conformal_sweep.csv", index=False)
+    sweep_df.to_csv(metrics_dir / "conformal_sweep.csv", index=False)
 
-    # 2. Detailed summary & Streamlit-ready conformal_thresholds.json at target args.alpha.
+    # 2. Compact Streamlit lookup tables for alpha_0.05 and alpha_0.10.
+    compact_by_alpha: Dict[str, Dict[str, float]] = {}
+    for a_std in sorted({0.05, 0.10, round(float(args.alpha), 2)}):
+        key = f"alpha_{a_std:.2f}"
+        compact_by_alpha[key] = {}
+        for col in model_cols:
+            p = oof_df[col].to_numpy(dtype=float)
+            qh = finite_sample_quantile(nonconformity_scores(y_oof, p), alpha=a_std)
+            compact_by_alpha[key][_model_key(col)] = round(qh, 6)
+
+    # 3. Detailed summary & Streamlit-ready conformal_thresholds.json at target args.alpha.
     summary_rows: List[Dict[str, object]] = []
+    ext_rows: List[Dict[str, object]] = []
     thresholds_payload: Dict[str, object] = {
         "is_synthetic_demo": is_demo,
         "alpha": float(args.alpha),
@@ -771,6 +838,7 @@ def main() -> None:
             "set_0_1": "ABSTAIN_REFER_TO_LAB",
             "empty_set": "ABSTAIN_REFER_TO_LAB",
         },
+        **compact_by_alpha,
         "models": {},
     }
 
@@ -801,6 +869,15 @@ def main() -> None:
             ei0, ei1 = conformal_prediction_sets(pe, q_hat=q_hat_full)
             ext_conf = evaluate_prediction_sets(ye, pe, ei0, ei1)
             ext_summary = {**ext_cls, **ext_conf}
+            ext_rows.append(
+                {
+                    "model_col": col,
+                    "model": _prob_column_name(col),
+                    "alpha": float(args.alpha),
+                    "q_hat_from_primary": q_hat_full,
+                    **ext_summary,
+                }
+            )
 
         row = {
             "model_col": col,
@@ -816,8 +893,8 @@ def main() -> None:
         }
         summary_rows.append(row)
 
-        model_key = col.replace("_prob", "")
-        thresholds_payload["models"][model_key] = {
+        mk = _model_key(col)
+        thresholds_payload["models"][mk] = {
             "prob_column": col,
             "display_name": _prob_column_name(col),
             "calibration_n": int(len(y_oof)),
@@ -834,21 +911,43 @@ def main() -> None:
         }
 
     summary_df = pd.DataFrame(summary_rows)
-    summary_df.to_csv(out_dir / "summary_metrics.csv", index=False)
-    export_latex_table(summary_df, alpha=args.alpha, out_path=out_dir / "summary_table.tex")
+    summary_df.to_csv(metrics_dir / "summary_metrics.csv", index=False)
+    export_latex_table(summary_df, alpha=args.alpha, out_path=metrics_dir / "summary_table.tex")
 
-    thresh_path = out_dir / "conformal_thresholds.json"
+    if ext_rows:
+        ext_summary_df = pd.DataFrame(ext_rows)
+        ext_summary_df.to_csv(metrics_dir / "external_summary_metrics.csv", index=False)
+        export_latex_table(
+            ext_summary_df,
+            alpha=args.alpha,
+            out_path=metrics_dir / "external_summary_table.tex",
+            caption=(
+                f"External Validation (Independent Cohort, $n={len(ext_df)}$) with "
+                f"Primary-Calibrated Split-Conformal Thresholds ($\\alpha={args.alpha:.2f}$)"
+            ),
+            label="tab:external_results",
+        )
+
+    thresh_path = metrics_dir / "conformal_thresholds.json"
     thresh_path.write_text(json.dumps(thresholds_payload, indent=2), encoding="utf-8")
 
-    # 3. Generate publication-grade figures.
-    plot_roc_curves(oof_df, model_cols, fig_dir)
+    # 4. Generate publication-grade figures.
+    plot_roc_curves(oof_df, model_cols, fig_dir, filename="fig1_roc_curves", title_suffix=" (Primary OOF)")
     plot_reliability_diagrams(oof_df, model_cols, fig_dir, n_bins=args.n_bins)
     plot_coverage_and_referral(sweep_df, model_cols, fig_dir)
     if rob_path.exists():
         rob_df = pd.read_csv(rob_path)
         plot_nisq_robustness(rob_df, fig_dir)
+    if ext_df is not None and "y_true" in ext_df.columns:
+        plot_roc_curves(
+            ext_df,
+            [c for c in model_cols if c in ext_df.columns],
+            fig_dir,
+            filename="fig5_external_roc",
+            title_suffix=" (External OOD)",
+        )
 
-    print(f"[Conformal UQ] alpha={args.alpha:.2f} (target coverage {(1 - args.alpha) * 100:.0f}%)")
+    print(f"[Conformal UQ — Primary OOF] alpha={args.alpha:.2f} (target coverage {(1 - args.alpha) * 100:.0f}%)")
     disp_cols = [
         "model",
         "roc_auc",
@@ -860,7 +959,10 @@ def main() -> None:
         "selective_accuracy",
     ]
     print(summary_df[disp_cols].to_string(index=False, float_format=lambda v: f"{v:.4f}"))
-    print(f"[Saved] {thresh_path}")
+    if ext_rows:
+        print(f"\n[Conformal UQ — External OOD] (n={len(ext_df)}, primary-calibrated q_hat)")
+        print(pd.DataFrame(ext_rows)[disp_cols].to_string(index=False, float_format=lambda v: f"{v:.4f}"))
+    print(f"\n[Saved] {thresh_path}")
     print(f"[Figures] {fig_dir}")
 
 
