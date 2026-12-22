@@ -1,0 +1,187 @@
+{
+  "data_source": "data\\processed\\primary_clean.csv",
+  "is_synthetic_demo": false,
+  "pennylane_version": "0.42.3",
+  "feature_order": [
+    "MCV",
+    "MCH",
+    "MCHC",
+    "RBC"
+  ],
+  "n_primary": 722,
+  "n_external": 972,
+  "config": {
+    "n_qubits": 4,
+    "reps": 2,
+    "entanglement": "ring",
+    "feature_map": "zz_bandwidth",
+    "bandwidth": 0.1,
+    "noise_prob": 0.0,
+    "shots": null,
+    "angle_low": 0.0,
+    "angle_high": 3.141592653589793,
+    "seed": 42
+  },
+  "class_weight": null,
+  "final_bandwidth": 0.1,
+  "final_C": 50.0,
+  "nested_cv_mean_std": {
+    "roc_auc": {
+      "mean": 0.9805,
+      "std": 0.0078
+    },
+    "pr_auc": {
+      "mean": 0.9949,
+      "std": 0.0024
+    },
+    "accuracy": {
+      "mean": 0.9529,
+      "std": 0.012
+    },
+    "f1": {
+      "mean": 0.9706,
+      "std": 0.0072
+    },
+    "sensitivity": {
+      "mean": 0.9722,
+      "std": 0.0065
+    },
+    "specificity": {
+      "mean": 0.8766,
+      "std": 0.0642
+    },
+    "brier": {
+      "mean": 0.0405,
+      "std": 0.0064
+    }
+  },
+  "oof_metrics": {
+    "roc_auc": 0.9801655251141553,
+    "pr_auc": 0.9947712155442514,
+    "f1": 0.9705372616984402,
+    "accuracy": 0.9529085872576177,
+    "sensitivity": 0.9722222222222222,
+    "specificity": 0.8767123287671232,
+    "brier": 0.04050378886243447,
+    "tp": 560,
+    "tn": 128,
+    "fp": 18,
+    "fn": 16
+  },
+  "fold_metrics": [
+    {
+      "fold": 0,
+      "best_bandwidth": 0.1,
+      "best_C": 1.0,
+      "n_train": 577,
+      "n_val": 145,
+      "runtime_sec": 1.154,
+      "roc_auc": 0.9884066587395958,
+      "pr_auc": 0.9970015458797175,
+      "f1": 0.9783549783549783,
+      "accuracy": 0.9655172413793104,
+      "sensitivity": 0.9741379310344828,
+      "specificity": 0.9310344827586207,
+      "brier": 0.03212369248936071,
+      "tp": 113,
+      "tn": 27,
+      "fp": 2,
+      "fn": 3
+    },
+    {
+      "fold": 1,
+      "best_bandwidth": 0.2,
+      "best_C": 50.0,
+      "n_train": 577,
+      "n_val": 145,
+      "runtime_sec": 0.877,
+      "roc_auc": 0.9892753623188406,
+      "pr_auc": 0.997453934823932,
+      "f1": 0.9694323144104804,
+      "accuracy": 0.9517241379310345,
+      "sensitivity": 0.9652173913043478,
+      "specificity": 0.9,
+      "brier": 0.03448996366950517,
+      "tp": 111,
+      "tn": 27,
+      "fp": 3,
+      "fn": 4
+    },
+    {
+      "fold": 2,
+      "best_bandwidth": 0.1,
+      "best_C": 50.0,
+      "n_train": 578,
+      "n_val": 144,
+      "runtime_sec": 0.786,
+      "roc_auc": 0.968215892053973,
+      "pr_auc": 0.9906964276022281,
+      "f1": 0.9741379310344828,
+      "accuracy": 0.9583333333333334,
+      "sensitivity": 0.9826086956521739,
+      "specificity": 0.8620689655172413,
+      "brier": 0.04186689049343745,
+      "tp": 113,
+      "tn": 25,
+      "fp": 4,
+      "fn": 2
+    },
+    {
+      "fold": 3,
+      "best_bandwidth": 0.1,
+      "best_C": 5.0,
+      "n_train": 578,
+      "n_val": 144,
+      "runtime_sec": 0.714,
+      "roc_auc": 0.9766116941529235,
+      "pr_auc": 0.9940515319151741,
+      "f1": 0.9736842105263158,
+      "accuracy": 0.9583333333333334,
+      "sensitivity": 0.9652173913043478,
+      "specificity": 0.9310344827586207,
+      "brier": 0.04480061714274778,
+      "tp": 111,
+      "tn": 27,
+      "fp": 2,
+      "fn": 4
+    },
+    {
+      "fold": 4,
+      "best_bandwidth": 0.2,
+      "best_C": 10.0,
+      "n_train": 578,
+      "n_val": 144,
+      "runtime_sec": 0.788,
+      "roc_auc": 0.9799100449775112,
+      "pr_auc": 0.9954724092369851,
+      "f1": 0.9572649572649573,
+      "accuracy": 0.9305555555555556,
+      "sensitivity": 0.9739130434782609,
+      "specificity": 0.7586206896551724,
+      "brier": 0.04933773830577406,
+      "tp": 112,
+      "tn": 22,
+      "fp": 7,
+      "fn": 3
+    }
+  ],
+  "external_metrics": {
+    "roc_auc": 0.9421346014984339,
+    "pr_auc": 0.9743813133001551,
+    "f1": 0.8206521739130435,
+    "accuracy": 0.7283950617283951,
+    "sensitivity": 0.9695024077046549,
+    "specificity": 0.2979942693409742,
+    "brier": 0.2121850712683555,
+    "tp": 604,
+    "tn": 104,
+    "fp": 245,
+    "fn": 19
+  },
+  "artifacts": {
+    "oof_probs": "results\\predictions\\quantum_oof_probs.csv",
+    "external_probs": "results\\predictions\\quantum_external_probs.csv",
+    "model_bundle": "results\\models\\quantum_model.pkl",
+    "robustness_csv": "results\\metrics\\quantum_robustness.csv"
+  }
+}
