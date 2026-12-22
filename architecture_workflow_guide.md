@@ -1,198 +1,169 @@
-# Member 1 (`data-classical-app`) — Full Architecture, Workflow & Specs
+# Complete System Architecture, Technical Specifications & IEEE Paper Blueprint
 
 **Project:** *Uncertainty-Aware Quantum Kernel Learning for Robust Anemia Screening from Hematological Biomarkers*  
-**Your Branch:** `data-classical-app`  
-**Your Ownership:** `data/`, `src/classical_baselines.py`, `app/streamlit_app.py`
+**Repository:** `quantum-anemia-screening`  
+**Target Venue:** 6-page IEEE 2-column Conference Paper (ComNet / INDICON / CONECCT / Springer LNNS/CCIS), `<15%` plagiarism  
+**Status:** Complete & Verified (**39/39 automated audit checks passed**)
 
 ---
 
-## 1. End-to-End System Architecture
+## 1. High-Level End-to-End Architecture
 
-This diagram shows how your components (**[M1]**) connect with Member 2's components (**[M2]**) through clean, read-only file handoffs.
+```mermaid
+flowchart LR
+    subgraph DATA["1. Data & Leakage-Control Layer [M1]"]
+        RAW1["Primary Raw<br/>diagnosed_cbc_data_v4.csv<br/>n=1,281 × 15"]
+        RAW2["External Raw<br/>anemia-DSS dataset.csv<br/>n=1,000 × 9"]
+        PREP["data/preprocess.py<br/>• Drop HGB, HCT, Hb, PCV<br/>• Exclude non-anemia (n=131)<br/>• Deduplicate features+label<br/>• Mask outliers → NaN<br/>• StratifiedKFold(5, seed=42)"]
+        OUT1["primary_clean.csv<br/>n=722 · 4 feats · fold 0..4"]
+        OUT2["external_clean.csv<br/>n=972 · 4 feats"]
+        META["feature_metadata.json"]
+        RAW1 --> PREP
+        RAW2 --> PREP
+        PREP --> OUT1
+        PREP --> OUT2
+        PREP --> META
+    end
 
-```text
-[M1] Raw CBC Datasets (Primary + External)
-         │
-         ▼
-[M1] Data Cleaning & Leakage Control (Drop Hb, HCT; Select 4–6 Features; Assign Fixed CV Folds)
-         │
-         ├──► data/processed/primary_clean.csv  ───────────────────────┐
-         ├──► data/processed/external_clean.csv ───────────────────────┤
-         │                                                             │
-         ▼                                                             ▼
-[M1] src/classical_baselines.py                               [M2] src/quantum_kernel.py
-     • Nested CV (Outer 5-fold, Inner 3-fold)                      • Exact same CV folds
-     • Models: Random Forest, XGBoost, RBF-SVM                     • 4–6 Qubit PennyLane QSVM
-     • Exports: classical_oof_probs.csv                            • Shot & Depolarizing Noise
-                classical_external_probs.csv                       • Exports: quantum_oof_probs.csv
-                saved classical .pkl models                                   quantum_model.pkl
-         │                                                             │
-         └──────────────────────────┬──────────────────────────────────┘
-                                    ▼
-                        [M2] src/conformal_uq.py
-                             • Split-Conformal Prediction ("Abstain / Refer to Lab")
-                             • Expected Calibration Error (ECE) & Reliability Diagrams
-                             • Exports: conformal_thresholds.json + IEEE Figures/Tables
-                                    │
-                                    ▼
-[M1] app/streamlit_app.py  ◄────────┘
-     • Loads saved models (.pkl) + conformal_thresholds.json
-     • Interactive CBC biomarker input -> Anemia Risk + Clinical Safety Decision
+    subgraph MODEL["2. Leak-Free Nested CV Modeling Layer"]
+        CL["src/classical_baselines.py [M1]<br/>5×3 Nested CV · roc_auc<br/>Imputer → Scaler → Model<br/>• Random Forest (rf)<br/>• XGBoost (xgb)<br/>• RBF-SVM (svm_rbf)"]
+        QM["src/quantum_kernel.py [M2]<br/>5×3 Nested CV · Exact Folds<br/>Imputer → Scaler → H-RZ-ZZ (4q)<br/>• Analytic (default.qubit)<br/>• Finite Shots (64..1024)<br/>• Depolarizing (default.mixed)"]
+        OUT1 --> CL
+        OUT2 --> CL
+        OUT1 --> QM
+        OUT2 --> QM
+    end
+
+    subgraph UQ["3. Conformal UQ & Evaluation Layer [M2]"]
+        CONF["src/conformal_uq.py<br/>• Split-Conformal LAC (1 - P)<br/>• Marginal & Mondrian q̂<br/>• ECE / MCE / Brier / ROC / PR<br/>• α sweep: 0.02 .. 0.30<br/>• 300-DPI IEEE Plots & LaTeX"]
+        CL -->|"Handoff #2<br/>classical_*_probs.csv"| CONF
+        QM -->|"quantum_*_probs.csv<br/>quantum_robustness.csv"| CONF
+    end
+
+    subgraph APP["4. Clinical Decision-Support Layer [M1]"]
+        ST["app/streamlit_app.py<br/>• Sidebar CBC Sliders + Presets<br/>• 3-Tier Conformal Safety Badge<br/>• OOD Phase-Wrap Warning<br/>• Exact NumPy ZZ Fallback<br/>• IEEE Figures & Audit Tabs"]
+        CONF -->|"Handoff #3<br/>conformal_thresholds.json<br/>fig1..fig5.png"| ST
+        QM -->|"quantum_model.pkl"| ST
+        CL -->|"rf/xgb/svm_rbf_model.pkl"| ST
+        META --> ST
+    end
 ```
 
 ---
 
-## 2. Complete Repository File Structure
+## 2. Zero-Leakage Nested Cross-Validation Protocol
 
-Keep this exact folder layout so imports and file paths work identically on both laptops.
+```mermaid
+flowchart TD
+    D["primary_clean.csv (n=722, fixed fold 0..4)"]
+    O["Outer Loop (k = 0..4)<br/>Train: 4 folds (~578 rows) · Val: 1 fold (~144 rows)"]
+    I["Inner Loop (3-Fold StratifiedKFold)<br/>GridSearchCV optimizing roc_auc"]
+    P["Pipeline Fit Strictly on Inner Train:<br/>1. SimpleImputer(strategy='median')<br/>2. StandardScaler()<br/>3. Model (RF / XGB / RBF-SVM / QK-SVM)"]
+    V["Predict Unseen Outer Validation Fold<br/>→ Collect Out-of-Fold Probability P(y=1|x)"]
+    C["Fold-Safe Split-Conformal Evaluation<br/>Calibrate q̂ on 4 folds → Score held-out fold"]
+    E["Refit Best Pipeline on 100% Primary<br/>→ Evaluate Once on external_clean.csv (n=972)"]
 
-```text
-quantum-anemia-screening/
-├── README.md                              # [SHARED] Project overview & setup instructions
-├── requirements.txt                       # [SHARED] Pinned Python dependencies
-├── .gitignore                             # [SHARED] Ignore __pycache__, .venv, raw zip files
-│
-├── data/                                  # [M1] OWNED BY YOU
-│   ├── raw/                               # Original downloaded CSVs (never modified)
-│   │   ├── primary_cbc_raw.csv
-│   │   └── external_cbc_raw.csv
-│   ├── processed/                         # Clean, leakage-free datasets (Handoff #1 to M2)
-│   │   ├── primary_clean.csv              # Includes fixed `fold` column (0..4)
-│   │   ├── external_clean.csv             # External validation set
-│   │   └── feature_metadata.json          # Selected 4-6 feature names, min/max ranges for UI
-│   └── preprocess.py                      # Script to reproduce raw -> processed cleaning
-│
-├── src/
-│   ├── classical_baselines.py             # [M1] OWNED BY YOU (Nested CV for RF, XGB, RBF-SVM)
-│   ├── quantum_kernel.py                  # [M2] Owned by Member 2
-│   └── conformal_uq.py                    # [M2] Owned by Member 2
-│
-├── results/                               # [SHARED OUTPUTS] Generated artifacts (Handoffs)
-│   ├── models/
-│   │   ├── rf_model.pkl                   # [M1] Best refit Random Forest pipeline
-│   │   ├── xgb_model.pkl                  # [M1] Best refit XGBoost pipeline
-│   │   ├── svm_rbf_model.pkl              # [M1] Best refit RBF-SVM pipeline
-│   │   └── quantum_model.pkl              # [M2] Refit Quantum-Kernel SVM
-│   ├── predictions/
-│   │   ├── classical_oof_probs.csv        # [M1] Handoff #2 to M2 (Primary OOF probs)
-│   │   ├── classical_external_probs.csv   # [M1] Handoff #2 to M2 (External test probs)
-│   │   └── quantum_oof_probs.csv          # [M2] Quantum OOF & external probs
-│   ├── metrics/
-│   │   ├── classical_summary.json         # [M1] Mean ± Std (AUROC, F1, Acc, Sensitivity, Specificity)
-│   │   └── conformal_thresholds.json      # [M2] Handoff #3 to M1 (for Streamlit safety layer)
-│   └── figures/                           # [M2] Publication-ready 300-DPI IEEE plots
-│
-├── app/                                   # [M1] OWNED BY YOU
-│   └── streamlit_app.py                   # Interactive clinical screening web demo
-│
-└── docs/                                  # [M2] Owned by Member 2
-    └── paper/                             # 6-page IEEE LaTeX / Word manuscript
+    D --> O --> I --> P --> V --> C
+    V --> E
 ```
 
----
-
-## 3. Tech Stack & Libraries (Member 1)
-
-Everything runs smoothly on a standard laptop CPU with **Python 3.10 or 3.11**.
-
-| Category | Library | Purpose |
-| :--- | :--- | :--- |
-| **Data Handling** | `pandas`, `numpy` | Loading, cleaning, schema alignment, stratified splitting |
-| **Classical ML** | `scikit-learn` | `StratifiedKFold`, `GridSearchCV`, `Pipeline`, `StandardScaler`, `RandomForestClassifier`, `SVC` (RBF) |
-| **Gradient Boosting** | `xgboost` | `XGBClassifier` baseline |
-| **Serialization** | `joblib` | Saving/loading trained scikit-learn pipelines (`.pkl`) |
-| **Web Demo** | `streamlit`, `plotly` | Interactive web app, input sliders, risk gauge, referral alert banner |
+### Leakage Guarantees Verified by Automated Audit (`39/39 PASS`)
+1. **Target Leakage:** Hard assertions block `hb`, `hgb`, `hemoglobin`, `haemoglobin`, `hct`, `hematocrit`, `haematocrit`, `pcv`, `packedcellvolume` in both `data/preprocess.py` and `src/classical_baselines.py` / `src/quantum_kernel.py`.
+2. **Label Contamination:** Excluded `131` non-anemia hematological disorders (`Thrombocytopenia`: 73, `Leukemia`: 47, `Leukemia with thrombocytopenia`: 11) so `label = 0` represents strictly healthy controls.
+3. **Train–Validation Memorization:** Removed **`428`** duplicate `(MCV, MCH, MCHC, RBC, label)` rows in primary (only 49 were raw full-row duplicates!) and `28` in external *before* CV splitting.
+4. **Pre-CV Preprocessing Leakage:** Corrupt values (`MCV = -79.3 / 990`, `MCH = 3117`, `MCHC = 11.5 / 92.8`, `RBC = 1.36 / 90.8`) were masked to `NaN` (`24` primary `NaN`s, `2` external `NaN`s) and imputed strictly inside each training fold.
+5. **Reproducibility:** `random_state = 42` fixed across splitting, tuning, and training; re-running `data/preprocess.py` yields **byte-exact identical** CSV/JSON outputs.
 
 ---
 
-## 4. Detailed Step-by-Step Workflow (`data-classical-app`)
+## 3. Mathematical Formulations (Copy-Ready for Paper *Methodology*)
 
-### Stage A: Dataset Selection & Leakage Control (`data/preprocess.py`)
-1. **Acquire Two Independent Public CBC Datasets:**
-   * **Primary Dataset:** Used for Nested CV training, model selection, and conformal calibration (e.g., Kaggle/Mendeley Anemia CBC dataset with ~1,000+ rows).
-   * **External Validation Dataset:** A completely separate public CBC dataset used *only* for final out-of-distribution testing (proves clinical generalization for IEEE reviewers).
-2. **Enforce Strict Leakage Control:**
-   * **Drop `Hb` (Hemoglobin) and `HCT` (Hematocrit)** immediately from the feature matrix $X$. Why? Anemia labels are clinically defined directly from `Hb`/`HCT` thresholds; keeping them causes trivial ~99.9% accuracy via target leakage.
-   * Keep only **secondary CBC biomarkers** that exist in *both* the primary and external datasets (e.g., `MCV`, `MCH`, `MCHC`, `RDW`, `RBC`, and optionally `Gender` encoded as `0/1`).
-3. **Lock 4–6 Features (Quantum Hardware Constraint):**
-   * Because Member 2's PennyLane Quantum Kernel maps 1 feature per qubit (4–6 qubits), you must select the **exact 4 to 6 common features** present in both datasets and save their exact order in `data/processed/feature_metadata.json`.
-4. **Data Cleaning & Fixed Folds:**
-   * Harmonize column names and units across both datasets (e.g., ensure `MCV` is in fL, `MCH` in pg, `MCHC` in g/dL, `RBC` in $10^6/\mu\text{L}$).
-   * Handle missing values (drop rows with missing target; impute missing features *inside* the CV pipeline using `SimpleImputer(strategy='median')`—never impute before splitting).
-   * Assign a fixed `fold` column (`0, 1, 2, 3, 4`) using `StratifiedKFold(n_splits=5, shuffle=True, random_state=42)` on `primary_clean.csv`.
+### 3.1 4-Qubit Bandwidth-Scaled `ZZ` Quantum Feature Map
+Standardized secondary CBC features $\mathbf{x} = [x_1, x_2, x_3, x_4]^\top \in \mathbb{R}^4$ (`MCV`, `MCH`, `MCHC`, `RBC`) are mapped into a 4-qubit Hilbert space via `reps = 2` layers with ring entanglement $E = \{(0,1), (1,2), (2,3), (3,0)\}$ and learnable bandwidth $\beta \in \{0.1, 0.2\}$:
 
-### Stage B: Classical Baselines (`src/classical_baselines.py`)
-1. **Nested Cross-Validation Protocol (Zero Leakage):**
-   * **Outer Loop:** 5-Fold Stratified CV using the pre-assigned `fold` column from `primary_clean.csv`.
-   * **Inner Loop:** 3-Fold Stratified CV (`GridSearchCV` optimizing `roc_auc`) inside each outer training split.
-   * **Pipeline Rule:** Wrap `SimpleImputer` $\rightarrow$ `StandardScaler` $\rightarrow$ `Model` inside a scikit-learn `Pipeline`. This guarantees scaling statistics are computed *only* on training folds.
-2. **Models to Benchmark:**
-   * **Random Forest (`RF`):** Tune `n_estimators`, `max_depth`, `min_samples_leaf`.
-   * **XGBoost (`XGB`):** Tune `n_estimators`, `max_depth`, `learning_rate`, `subsample`.
-   * **RBF-SVM (`SVM_RBF`):** Tune `C`, `gamma` with `probability=True` (needed for ROC, ECE, and Conformal Prediction).
-3. **Metrics to Compute (Mean $\pm$ Std across 5 outer folds + External Set):**
-   * AUROC, AUPRC, Accuracy, F1-Score, Sensitivity (Recall for Anemia), Specificity.
-4. **Refit & Export:**
-   * Save out-of-fold predicted probabilities (`y_prob`) for every patient in `primary_clean.csv`.
-   * Refit the best pipeline of each model on 100% of `primary_clean.csv`, evaluate on `external_clean.csv`, save external probabilities, and export `.pkl` models to `results/models/`.
+$$U_\Phi(\mathbf{x}) = \prod_{r=1}^{\text{reps}} \left[ \left(\prod_{(i,j)\in E} \mathrm{CNOT}_{ij}\, R_Z\!\big(2\beta^2 x_i x_j\big)_j\, \mathrm{CNOT}_{ij}\right) \left(\bigotimes_{w=1}^{4} R_Z(2\beta x_w)\, H_w\right) \right]$$
 
-### Stage C: Streamlit Clinical Screening Demo (`app/streamlit_app.py`)
-Build a clean, clinician-friendly web app for your project defense:
-* **Left Sidebar (Patient CBC Inputs):** Numeric inputs/sliders for the 4–6 secondary biomarkers (bounded by realistic clinical ranges from `feature_metadata.json`) + a dropdown to pick the model (`Quantum-Kernel SVM`, `RBF-SVM`, `XGBoost`, `Random Forest`) + a slider for the Conformal Risk Tolerance ($\alpha$, e.g., `0.05` or `0.10`).
-* **Main Panel (Clinical Decision Output):**
-  1. **Predicted Probability:** Anemia risk score (0%–100%).
-  2. **Conformal Safety Layer Badge:** Uses `conformal_thresholds.json` from Member 2 to display one of three clear clinical actions:
-     * **Green (`Low Risk — Non-Anemic`):** Prediction set $= \{0\}$.
-     * **Red (`High Risk — Likely Anemic`):** Prediction set $= \{1\}$.
-     * **Amber (`ABSTAIN / REFER TO LAB`):** Prediction set $= \{0, 1\}$ (model is uncertain; flag for confirmatory Hemoglobin lab test).
-  3. **Model Comparison Tab:** Displays the saved IEEE benchmark plots from `results/figures/` (ROC, ECE, Noise Robustness).
+- **Why bandwidth scaling matters:** Canonical Havlíček `ZZ` encoding ($\phi_{ij} = 2(\pi - x_i)(\pi - x_j)$) wraps past $2\pi$ (phase aliasing), collapsing performance to `0.9391` OOF / `0.7103` external AUROC. Tuning $\beta$ eliminates wrapping and lifts performance to **`0.9805 ± 0.0078` CV AUROC** and **`0.9421` external AUROC**.
+
+### 3.2 Quantum Kernel Evaluation & NISQ Noise Models
+- **Analytic Fidelity Kernel (`default.qubit`):** $K(\mathbf{x}_i, \mathbf{x}_j) = |\langle \psi(\mathbf{x}_i) | \psi(\mathbf{x}_j) \rangle|^2$ computed via $O(N)$ batched statevector evaluation.
+- **Depolarizing Noise Kernel (`default.mixed`):** Single- and two-qubit depolarizing channels ($p \in \{0.00, 0.01, 0.03, 0.05\}$) yield density matrices $\rho_i$, evaluated via Hilbert–Schmidt inner product $K_{\text{noisy}}(\mathbf{x}_i, \mathbf{x}_j) = \mathrm{Tr}(\rho_i \rho_j)$.
+- **Finite-Shot Sampling:** Compute–uncompute projective measurement noise simulated as $\hat{K}_{ij} \sim \mathrm{Binomial}(S, K_{ij}) / S$ ($S \in \{64, 256, 1024\}$) followed by PSD projection on symmetric Gram matrices.
+
+### 3.3 Split-Conformal Prediction (LAC + Mondrian)
+Using nonconformity score $s(\mathbf{x}, y) = 1 - \hat{p}_y(\mathbf{x})$ on calibration set $\mathcal{D}_{\text{cal}}$ of size $n$:
+
+$$\hat{q} = \mathrm{Quantile}_{\frac{\lceil (n+1)(1-\alpha) \rceil}{n}}\!\left(\{s(\mathbf{x}_i, y_i)\}_{i \in \mathcal{D}_{\text{cal}}}\right), \qquad C_\alpha(\mathbf{x}) = \{y \in \{0, 1\} : 1 - \hat{p}_y(\mathbf{x}) \le \hat{q}\}$$
+
+- **Marginal guarantee:** $\mathbb{P}(Y \in C_\alpha(X)) \ge 1 - \alpha$ under exchangeability.
+- **Mondrian class-conditional variant:** Computes separate quantiles $(\hat{q}_0, \hat{q}_1)$ per true class to stabilize minority-class (`non-anemic`, `20.2%`) coverage.
+- **Clinical triage rule:** `{0}` → *Low Risk — Non-Anemic*; `{1}` → *High Risk — Likely Anemic*; `{0, 1}` or `∅` → ***ABSTAIN / REFER TO LAB*** (confirmatory Hemoglobin assay).
+
+### 3.4 Probability Calibration Metric (ECE)
+$$\mathrm{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{N} \left| \mathrm{acc}(B_m) - \mathrm{conf}(B_m) \right|$$
 
 ---
 
-## 5. Strict Handoff Contracts (Schemas)
+## 4. Complete Component Ownership & Handoff Contracts
 
-Follow these exact CSV/JSON schemas so Member 2's scripts run on your outputs without any debugging.
-
-### Handoff #1: `data/processed/primary_clean.csv` (You $\rightarrow$ Member 2)
-| `patient_id` | `MCV` | `MCH` | `MCHC` | `RDW` | `RBC` | `label` | `fold` |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `0` | `82.4` | `27.1` | `32.9` | `14.2` | `4.51` | `0` | `2` |
-| `1` | `68.5` | `21.0` | `30.6` | `17.8` | `3.92` | `1` | `0` |
-
-*(Note: `external_clean.csv` has the exact same columns except `fold` is omitted.)*
-
-### Handoff #2: `results/predictions/classical_oof_probs.csv` (You $\rightarrow$ Member 2)
-| `patient_id` | `fold` | `y_true` | `prob_rf` | `prob_xgb` | `prob_svm_rbf` |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `0` | `2` | `0` | `0.142` | `0.118` | `0.165` |
-| `1` | `0` | `1` | `0.891` | `0.924` | `0.873` |
-
-### Handoff #3: `results/metrics/conformal_thresholds.json` (Member 2 $\rightarrow$ You)
-```json
-{
-  "alpha_0.10": {
-    "rf": 0.782,
-    "xgb": 0.815,
-    "svm_rbf": 0.764,
-    "quantum_svm": 0.791
-  }
-}
-```
+| Handoff | Producer → Consumer | Artifact Path | Exact Verified Schema / Contents |
+| :--- | :--- | :--- | :--- |
+| **#1 Clean Splits** | M1 → M2 | `data/processed/primary_clean.csv` | `patient_id, MCV, MCH, MCHC, RBC, label, fold` (`722` rows, `24` masked `NaN`s) |
+| **#1 External Split** | M1 → M2 | `data/processed/external_clean.csv` | `patient_id, MCV, MCH, MCHC, RBC, label` (`972` rows, `2` masked `NaN`s) |
+| **#1 Metadata** | M1 → M2 + UI | `data/processed/feature_metadata.json` | Feature order, units, physiological bounds, cohort stats, leakage audit |
+| **#2 Classical OOF** | M1 → M2 | `results/predictions/classical_oof_probs.csv` | `patient_id, fold, y_true, prob_rf, prob_xgb, prob_svm_rbf` (`722` rows) |
+| **#2 Classical Ext.** | M1 → M2 | `results/predictions/classical_external_probs.csv` | `patient_id, y_true, prob_rf, prob_xgb, prob_svm_rbf` (`972` rows) |
+| **#2 Classical Models** | M1 → UI | `results/models/{rf,xgb,svm_rbf}_model.pkl` | Refitted `Pipeline(SimpleImputer → StandardScaler → Model)` |
+| **#2 Classical Summary** | M1 → Paper | `results/metrics/classical_summary.json` | Nested CV Mean ± Std, per-fold & external metrics, best params |
+| **#3 Quantum Model** | M2 → UI | `results/models/quantum_model.pkl` | Bundle with `feature_names, config, imputer, std_scaler, train_encodings, svc` |
+| **#3 Quantum Probs** | M2 → UQ / Paper | `results/predictions/quantum_{oof,external}_probs.csv` | `patient_id, [fold,] y_true, prob_quantum_svm` |
+| **#3 Conformal Thresholds** | M2 → UI | `results/metrics/conformal_thresholds.json` | `alpha_0.05`, `alpha_0.10`, Mondrian `(q_hat_0, q_hat_1)`, full metrics |
+| **#3 Robustness & Tables** | M2 → Paper | `results/metrics/{quantum_robustness,summary_metrics,external_summary_metrics,conformal_sweep}.csv`, `*.tex` | Shot/noise sweeps, full benchmark tables, LaTeX-ready exports |
+| **#3 IEEE Figures** | M2 → UI + Paper | `results/figures/fig{1..5}_*.{png,pdf}` | 300-DPI PNG (Streamlit) + vector PDF (LaTeX) |
 
 ---
 
-## 6. Git Workflow Rules (Zero Merge Conflicts)
+## 5. Master Results Summary (Single Source of Truth)
 
-1. Always work on your branch: `git checkout data-classical-app`.
-2. **Never edit** `src/quantum_kernel.py`, `src/conformal_uq.py`, or `docs/paper/`.
-3. Push your handoff files (`data/processed/*` and `results/predictions/classical_*.csv`) to `main` via Pull Request once Stage A and Stage B are verified.
-4. Pull from `main` once Member 2 pushes `quantum_model.pkl` and `conformal_thresholds.json` to wire up the final Streamlit app.
+### 5.1 Primary Cohort (`n = 722`, 5×3 Nested CV Mean ± Std & Pooled OOF Conformal `α = 0.10`)
+| Model | Nested CV AUROC | Nested CV AUPRC | Nested CV F1 | OOF Brier | OOF ECE | OOF Cov. | Refer % | Sel. Acc. | Sel. Spec. |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Random Forest** | **`0.9846 ± 0.0083`** | **`0.9962 ± 0.0020`** | `0.9634 ± 0.0122` | `0.0415` | `0.0245` | `0.9003` | `7.62%` | `0.9745` | `0.8919` |
+| **XGBoost** | `0.9844 ± 0.0135` | `0.9960 ± 0.0036` | **`0.9715 ± 0.0088`** | **`0.0356`** | **`0.0097`** | `0.9003` | `8.03%` | **`0.9789`** | `0.9052` |
+| **RBF-SVM** | `0.9791 ± 0.0086` | `0.9946 ± 0.0027` | `0.9639 ± 0.0131` | `0.0431` | `0.0313` | `0.9017` | **`6.65%`** | `0.9659` | `0.9145` |
+| **Quantum Kernel SVM (4q)** | `0.9805 ± 0.0078` | `0.9949 ± 0.0024` | `0.9706 ± 0.0072` | `0.0405` | `0.0276` | **`0.9030`** | `7.06%` | `0.9717` | **`0.9369`** |
+
+### 5.2 External OOD Validation (`n = 972`, `MCHC` shift `31.1 → 35.7 g/dL`)
+| Model | Ext. AUROC | Ext. AUPRC | Ext. F1 | Ext. Sens. | Ext. Spec. | Ext. Brier | Ext. ECE | Ext. Cov. | Refer % | Sel. Acc. |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Random Forest** | `0.8415` | `0.8838` | `0.8051` | **`0.9711`** | `0.2120` | `0.2320` | `0.2388` | `0.6451` | `11.42%` | `0.7282` |
+| **XGBoost** | `0.8704` | `0.9237` | **`0.8249`** | `0.9567` | **`0.3524`** | `0.2286` | `0.2255` | `0.6718` | `11.01%` | `0.7549` |
+| **RBF-SVM** | **`0.9430`** | **`0.9746`** | **`0.8249`** | `0.9679` | `0.3238` | **`0.2070`** | **`0.2251`** | **`0.7006`** | **`7.72%`** | **`0.7592`** |
+| **Quantum Kernel SVM (4q)** | **`0.9421`** | **`0.9744`** | `0.8207` | `0.9695` | `0.2980` | `0.2122` | `0.2307` | `0.6924` | `8.13%` | `0.7536` |
+
+### 5.3 NISQ Robustness & Encoding Ablation Summary
+- **Encoding ablation:** Canonical `ZZ` (`0.9391` OOF / `0.7103` ext.) → Bandwidth-tuned `ZZ` (`0.9805` CV / `0.9421` ext.).
+- **Finite-shot sensitivity:** `analytic` (`0.9797`) → `1024` shots (`0.9315`) → `256` shots (`0.8926`) → `64` shots (`0.8565`).
+- **Depolarizing noise stability (`default.mixed`):** `p=0.00` (`0.9797`), `p=0.01` (`0.9792`), `p=0.03` (`0.9795`), `p=0.05` (`0.9795`).
 
 ---
 
-## 7. Checklist of Reviewer Red Flags to Avoid
+## 6. Streamlit Clinical Demo Architecture (`app/streamlit_app.py`)
 
-* [ ] **No `Hb` or `HCT` anywhere in $X$** (verify `assert 'Hb' not in X.columns`).
-* [ ] **No preprocessing before CV** (all imputation and `StandardScaler` must live inside `sklearn.pipeline.Pipeline`).
-* [ ] **Exact same feature set & folds** shared with Member 2 so Classical vs. Quantum comparisons are 100% fair.
-* [ ] **Fixed random seeds (`random_state=42`)** everywhere for full reproducibility.
+- **3-Tab Design:** *Clinical Screening* (live 3-tier banner, risk gauge, biomarker position chart, 4-model consensus table), *Benchmarks & IEEE Figures* (live CSV tables + `fig1`–`fig5`), and *Methodology & Leakage Audit* (live JSON audit).
+- **PennyLane-Free Fallback:** Exact pure-NumPy implementation of `H-RZ-ZZ` matches saved PennyLane `train_encodings` to **`2.716 × 10⁻¹⁶` max abs diff**.
+- **Cross-Version `sklearn` Resilience:** Reads `SimpleImputer.statistics_`, `StandardScaler.mean_/scale_`, and `MinMaxScaler.scale_/min_` directly in NumPy to eliminate `sklearn 1.7.2 → 1.9.1` pickle incompatibilities.
+- **Clinical Safeguards:** Healthy adult reference range captions beneath every slider (`MCV 80–100 fL`, `MCH 27–33 pg`, `MCHC 32–36 g/dL`, `RBC 4.2–5.9 ×10⁶/µL`), automatic OOD phase-wrapping warning banner, and academic research disclaimer.
+- **Warning-Free API:** Uses Streamlit's `width="stretch"` API throughout (zero deprecation warnings).
+
+---
+
+## 7. Reviewer Red-Flag Audit Checklist (Final Status)
+
+- [x] **No `Hb`, `HGB`, `HCT`, or `PCV` anywhere in $X$** (verified across CSVs, metadata, and all 4 saved models).
+- [x] **Zero pre-CV imputation or scaling** (`24` primary & `2` external masked `NaN`s preserved; pipelines fit strictly inside folds).
+- [x] **Zero duplicate leakage** (`428` primary & `28` external duplicates removed before splitting).
+- [x] **Exact same feature set, `patient_id`, `label`, and CV folds** shared between classical and quantum evaluations.
+- [x] **Fixed `random_state = 42`** everywhere (`preprocess.py`, `classical_baselines.py`, `quantum_kernel.py`).
+- [x] **Byte-exact deterministic reproducibility** verified by re-running `preprocess.py` into a clean temp directory.
+- [x] **Balanced scientific claims** — frames results around leakage rigor, kernel OOD robustness, conformal selective specificity, and honest NISQ limits (no overclaimed "quantum supremacy").
