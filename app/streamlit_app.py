@@ -325,8 +325,8 @@ def make_risk_gauge(prob: float, q_hat: float, title: str) -> go.Figure:
         go.Indicator(
             mode="gauge+number",
             value=prob * 100.0,
-            number={"suffix": "%", "valueformat": ".1f", "font": {"size": 40, "color": "#0F172A"}},
-            title={"text": f"Predicted Anemia Risk — {title}", "font": {"size": 15, "color": "#334155"}},
+            number={"suffix": "%", "valueformat": ".1f", "font": {"size": 40}},
+            title={"text": f"Predicted Anemia Risk — {title}", "font": {"size": 15}},
             gauge={
                 "axis": {"range": [0, 100], "tickwidth": 1, "tickcolor": "#64748B"},
                 "bar": {"color": bar_color, "thickness": 0.28},
@@ -417,7 +417,7 @@ def make_biomarker_profile_chart(
             x=0.0,
             xanchor="left",
             y=0.95,
-            font=dict(size=14, color="#0F172A"),
+            font=dict(size=14),
         ),
         xaxis=dict(
             title="Normalized Cohort Position (%)",
